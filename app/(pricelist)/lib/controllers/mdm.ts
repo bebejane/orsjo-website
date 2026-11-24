@@ -139,7 +139,7 @@ function mdmRow(
 			.filter(Boolean)
 			.join(', '), // Sockel
 		anyIncluded ? 'Ja' : 'Nej', // Ljuskälla ingår
-		anyIncluded ? mdmBool(masterData?.lightsourceExchangeable) : '', // Är ljuskällan utbytbar? (endast om ljuskälla ingår)
+		anyIncluded ? mdmBool(!masterData?.lightsourceExchangeable) : '', // Är ljuskällan utbytbar? (endast om ljuskälla ingår)
 		eprel ?? '', // Eprel-länk
 		mdmDimmable(product.dimmable?.name), // Dimbar ljuskälla ingår
 		includedLightsource?.name ?? masterData?.lightsourceType ?? '', // Typ av ljuskälla
