@@ -14,50 +14,102 @@ import { DRAFT_ENVIRONMENT } from '@/app/(pricelist)/lib/controllers/pricelist';
 /* MDM export (articles_update.xlsx format)                            */
 /* ------------------------------------------------------------------ */
 
-const MDM_HEADERS = [
-	'Varumärke',
-	'Leverantör',
-	'Leverantörens artikelnr',
-	'EAN',
-	'Produktnamn',
-	'Produkttyp',
-	'Säljs endast i pack (ja/nej)',
-	'Basfärg (ex röd, blå)',
-	'Beskrivning',
-	'Kod för tillverkningsland (t ex SE)',
-	'Produktlängd (cm)',
-	'Produktbredd (cm)',
-	'Produkthöjd (cm)',
-	'Produktdjup (cm)',
-	'Produktens diameter (cm)',
-	'Serienamn',
-	'Partistorlek',
-	'Ledtid',
-	'Utpris exkl. moms (SEK)',
-	'Valutakod',
-	'Utpris inkl. moms (SEK)',
-	'URL till frilagd produktbild',
-	'Material/materialspec. för produkt ',
-	'Designer',
-	'Sockel',
-	'Ljuskälla ingår',
-	'Är ljuskällan utbytbar? (om ljuskälla ingår)',
-	'Eprel-länk',
-	'Dimbar ljuskälla ingår',
-	'Typ av ljuskälla (om ljuskälla ingår)',
-	'Lampskärm höjd (cm)',
-	'Takkopp ingår (om taklampa)',
-	'Takkopp färg',
-	'Ingår lampupphängning',
-	'',
-	'Brytare var (på sladden/på armaturen/nej)',
-	'Sladdfärg',
-	'Sladdlängd (m)',
-	'Typ av sladd (textil/plast)',
-	'Dimbar (ja/nej)',
-	'Dimmer inkl. (ja/nej)',
-	'IP klass',
-];
+type MdmLanguage = 'sv' | 'en';
+
+const MDM_HEADERS: Record<MdmLanguage, string[]> = {
+	sv: [
+		'Varumärke',
+		'Leverantör',
+		'Leverantörens artikelnr',
+		'EAN',
+		'Produktnamn',
+		'Produkttyp',
+		'Säljs endast i pack (ja/nej)',
+		'Basfärg (ex röd, blå)',
+		'Beskrivning',
+		'Kod för tillverkningsland (t ex SE)',
+		'Produktlängd (cm)',
+		'Produktbredd (cm)',
+		'Produkthöjd (cm)',
+		'Produktdjup (cm)',
+		'Produktens diameter (cm)',
+		'Serienamn',
+		'Partistorlek',
+		'Ledtid',
+		'Utpris exkl. moms (%CURRENCY%)',
+		'Valutakod',
+		'Utpris inkl. moms (%CURRENCY%)',
+		'URL till frilagd produktbild',
+		'Material/materialspec. för produkt ',
+		'Designer',
+		'Sockel',
+		'Ljuskälla ingår',
+		'Är ljuskällan utbytbar? (om ljuskälla ingår)',
+		'Eprel-länk',
+		'Dimbar ljuskälla ingår',
+		'Typ av ljuskälla (om ljuskälla ingår)',
+		'Lampskärm höjd (cm)',
+		'Takkopp ingår (om taklampa)',
+		'Takkopp färg',
+		'Ingår lampupphängning',
+		'',
+		'Brytare var (på sladden/på armaturen/nej)',
+		'Sladdfärg',
+		'Sladdlängd (m)',
+		'Typ av sladd (textil/plast)',
+		'Dimbar (ja/nej)',
+		'Dimmer inkl. (ja/nej)',
+		'IP klass',
+	],
+	en: [
+		'Brand',
+		'Supplier',
+		'Supplier article no.',
+		'EAN',
+		'Product name',
+		'Product type',
+		'Sold only in packs (yes/no)',
+		'Base colour (e.g. red, blue)',
+		'Description',
+		'Country of manufacture code (e.g. SE)',
+		'Product length (cm)',
+		'Product width (cm)',
+		'Product height (cm)',
+		'Product depth (cm)',
+		'Product diameter (cm)',
+		'Series name',
+		'Batch size',
+		'Lead time',
+		'Retail price excl. VAT (%CURRENCY%)',
+		'Currency code',
+		'Retail price incl. VAT (%CURRENCY%)',
+		'URL to cut-out product image',
+		'Material/material spec. for product',
+		'Designer',
+		'Socket',
+		'Light source included',
+		'Is the light source replaceable? (if light source included)',
+		'EPREL link',
+		'Dimmable light source included',
+		'Type of light source (if light source included)',
+		'Lampshade height (cm)',
+		'Ceiling rose included (if ceiling lamp)',
+		'Ceiling rose colour',
+		'Lamp suspension included',
+		'',
+		'Switch location (on the cord/on the fixture/no)',
+		'Cord colour',
+		'Cord length (m)',
+		'Cord type (textile/plastic)',
+		'Dimmable (yes/no)',
+		'Dimmer included (yes/no)',
+		'IP class',
+	],
+};
+
+function mdmHeaders(language: MdmLanguage, currencyCode: string): string[] {
+	return MDM_HEADERS[language].map((header) => header.replace('%CURRENCY%', currencyCode));
+}
 
 // Header fill colors extracted from articles_update.xlsx (per column). `null` = no fill.
 const MDM_HEADER_FILL = 'FF000000';
@@ -68,18 +120,18 @@ type MdmProduct = AllProductsQuery['allProducts'][number];
 type MdmModel = MdmProduct['models'][number];
 type MdmVariant = MdmModel['variants'][number];
 
-/** DatoCMS boolean → "Ja"/"Nej" (blank when unset) */
-function mdmBool(value: boolean | null | undefined): string {
-	if (value === true) return 'Ja';
-	if (value === false) return 'Nej';
+/** DatoCMS boolean → "Ja"/"Nej" or "Yes"/"No" (blank when unset) */
+function mdmBool(value: boolean | null | undefined, language: MdmLanguage): string {
+	if (value === true) return language === 'en' ? 'Yes' : 'Ja';
+	if (value === false) return language === 'en' ? 'No' : 'Nej';
 	return '';
 }
 
-/** product_dimmable name ("Dimmable"/"Dimmer included"/"Not dimmable") → "Ja"/"Nej" */
-function mdmDimmable(value: string | null | undefined): string {
+/** product_dimmable name ("Dimmable"/"Dimmer included"/"Not dimmable") → "Ja"/"Nej" or "Yes"/"No" */
+function mdmDimmable(value: string | null | undefined, language: MdmLanguage): string {
 	const v = (value ?? '').trim().toLowerCase();
-	if (v.includes('not') || v.includes('nej')) return 'Nej';
-	if (v) return 'Ja';
+	if (v.includes('not') || v.includes('nej')) return language === 'en' ? 'No' : 'Nej';
+	if (v) return language === 'en' ? 'Yes' : 'Ja';
 	return '';
 }
 
@@ -93,6 +145,7 @@ function mdmRow(
 	model: MdmModel,
 	variant: MdmVariant,
 	currency: CurrencyRate,
+	language: MdmLanguage,
 ): (string | number | null)[] {
 	const masterData = model.masterData ?? null;
 	const lightsources = model.lightsources ?? [];
@@ -116,7 +169,7 @@ function mdmRow(
 			.map((c) => c.name)
 			.filter(Boolean)
 			.join(' · '), // Produkttyp
-		'Nej', // Säljs endast i pack
+		language === 'en' ? 'No' : 'Nej', // Säljs endast i pack
 		variant.color?.name ?? null, // Basfärg
 		product.description ?? '', // Beskrivning
 		'SE', // Kod för tillverkningsland
@@ -138,27 +191,30 @@ function mdmRow(
 			.map((s) => s.name)
 			.filter(Boolean)
 			.join(', '), // Sockel
-		anyIncluded ? 'Ja' : 'Nej', // Ljuskälla ingår
-		anyIncluded ? mdmBool(!masterData?.lightsourceExchangeable) : '', // Är ljuskällan utbytbar? (endast om ljuskälla ingår)
+		mdmBool(anyIncluded, language), // Ljuskälla ingår
+		anyIncluded ? mdmBool(!masterData?.lightsourceExchangeable, language) : '', // Är ljuskällan utbytbar? (endast om ljuskälla ingår)
 		eprel ?? '', // Eprel-länk
-		mdmDimmable(product.dimmable?.name), // Dimbar ljuskälla ingår
+		mdmDimmable(product.dimmable?.name, language), // Dimbar ljuskälla ingår
 		includedLightsource?.name ?? masterData?.lightsourceType ?? '', // Typ av ljuskälla
 		masterData?.lampshadeHeight ?? null, // Lampskärm höjd
-		mdmBool(masterData?.ceilingRoseIncluded), // Takkopp ingår
+		mdmBool(masterData?.ceilingRoseIncluded, language), // Takkopp ingår
 		masterData?.ceilingRoseColor ?? '', // Takkopp färg
-		mdmBool(masterData?.lampshadeIncluded), // Ingår lampupphängning
+		mdmBool(masterData?.lampshadeIncluded, language), // Ingår lampupphängning
 		'', // (spacer column)
 		masterData?.lampSwitch ?? '', // Brytare var
 		masterData?.cableColor ?? '', // Sladdfärg
 		masterData?.cableLength ?? '', // Sladdlängd
 		masterData?.cableType ?? '', // Typ av sladd
-		mdmBool(masterData?.dimmable), // Dimbar
-		mdmBool(masterData?.dimmerIncluded), // Dimmer inkl.
+		mdmBool(masterData?.dimmable, language), // Dimbar
+		mdmBool(masterData?.dimmerIncluded, language), // Dimmer inkl.
 		mdmIpClass(product.electricalData.map((e) => e.name)), // IP klass
 	];
 }
 
-async function mdmWorkbook(rows: (string | number | null)[][]): Promise<Buffer> {
+async function mdmWorkbook(
+	rows: (string | number | null)[][],
+	headers: string[],
+): Promise<Buffer> {
 	const wb = new ExcelJS.Workbook();
 	const ws = wb.addWorksheet('Artiklar', {
 		views: [{ state: 'frozen', ySplit: 3 }],
@@ -166,13 +222,13 @@ async function mdmWorkbook(rows: (string | number | null)[][]): Promise<Buffer> 
 	});
 
 	// Column widths
-	for (let c = 0; c < MDM_HEADERS.length; c++) {
+	for (let c = 0; c < headers.length; c++) {
 		ws.getColumn(c + 1).width = MDM_COL_WIDTH;
 	}
 
 	// Row 1 & 2 empty, row 3 = header, data from row 4 (matches articles_update.xlsx)
 	const headerRow = ws.getRow(1);
-	MDM_HEADERS.forEach((header, index) => {
+	headers.forEach((header, index) => {
 		const cell = headerRow.getCell(index + 1);
 		cell.value = header;
 		cell.font = {
@@ -206,11 +262,12 @@ export async function generate(
 	locale: SiteLocale,
 	environment = DRAFT_ENVIRONMENT,
 ): Promise<{ buffer: Buffer; filename: string }> {
+	const language = toLanguageLocale(locale) as MdmLanguage;
 	const { allProducts } = await apiQuery(AllProductsDocument, {
 		all: true,
 		environment,
 		revalidate: 0,
-		variables: { locale: toLanguageLocale(locale) },
+		variables: { locale: language },
 	});
 
 	const currency = await getCurrencyRateByLocale(locale);
@@ -219,11 +276,13 @@ export async function generate(
 	const rows: (string | number | null)[][] = [];
 	for (const product of allProducts)
 		for (const model of product.models)
-			for (const variant of model.variants) rows.push(mdmRow(product, model, variant, currency));
+			for (const variant of model.variants)
+				rows.push(mdmRow(product, model, variant, currency, language));
 
 	if (!rows.length) throw new Error('No variants found');
 
+	const headers = mdmHeaders(language, currency.isoCode);
 	const date = new Date().toISOString().slice(0, 10);
 	const filename = `Master data (${currency.isoCode}) - ${date}.xlsx`;
-	return { buffer: await mdmWorkbook(rows), filename };
+	return { buffer: await mdmWorkbook(rows, headers), filename };
 }
